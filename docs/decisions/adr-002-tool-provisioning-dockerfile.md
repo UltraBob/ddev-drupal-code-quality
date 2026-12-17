@@ -1,7 +1,8 @@
 # ADR-002: Tool provisioning via Dockerfile
 
-**Date:** 2026-08-18 (revised 2026-09-03)
-**Status:** Accepted
+**Date:** 2026-08-18
+**Revised:** 2026-12-16
+**Status:** Proposed (approach approved on PR #71; revised to add where Node tools come from)
 **Review-order:** 2 of 10 (no dependencies)
 
 **Context:** ddev-module-developer provisions tools via `web-build/Dockerfile`
@@ -20,9 +21,12 @@ project to carry the tools in its own dependency tree.
 Layer the two approaches. The Dockerfile is the floor; project-level
 composer/npm is an optional ceiling.
 
-**Dockerfile floor:** `web-build/Dockerfile` installs all code quality binaries
-into an isolated `COMPOSER_HOME` directory and symlinks them to
-`/usr/local/bin/`. Version constraints match what `drupal/core-dev` and Drupal
+**Dockerfile floor:** the add-on's own Dockerfile in `web-build/` (named
+`Dockerfile.<add-on name>`, as ddev-module-developer 0.3.x already does, so it
+sits alongside other add-ons' files) installs all code quality binaries. PHP
+tools go into an isolated `COMPOSER_HOME` directory and are symlinked to
+`/usr/local/bin/`. Node tools go into a directory in the image, outside the
+project. Version constraints match what `drupal/core-dev` and Drupal
 core's `package.json` use (caret ranges), so container tools float the same way
 Drupal.org CI does. Tools are available at container build time, independent of
 project vendor state.
@@ -51,6 +55,40 @@ they take priority over the container-global install:
 This includes the isolated `phpcompat` install (phpcs 3.x, separate from the
 main phpcs) and `phpunit` from ddev-module-developer's Dockerfile.
 
+ddev-module-developer 0.3.x adds a tier above these when a tool runs against
+one of its CI-style builds: the build's own binaries come first. That belongs
+to the variants ADR.
+
+**Node tools never come from Drupal core's `node_modules`.** The order for
+eslint, stylelint, prettier and cspell is:
+
+1. The project root's `node_modules`, if the project opted in to a
+   project-level install.
+2. The container's copy.
+
+`web/core/node_modules` is not installed into, not searched, and not checked
+for. ddev-module-developer's `core-js-install` command is removed. Core's
+`node_modules` is an internal detail of core, and depending on it ties the
+add-on to how core builds its own assets.
+
+The config files still come from core (ADR-003). Core's eslint and stylelint
+configs load shared rule sets by package name, and the tools look for those
+packages next to the config file, so the wrappers tell each tool where the
+packages are. This was tested with core 11.x's config files, eslint 8.57 and
+stylelint 17, with no `node_modules` under `web/core`:
+
+- eslint: set `NODE_PATH` to the tools' `node_modules` and pass
+  `--resolve-plugins-relative-to`.
+- stylelint: pass `--config-basedir`.
+- prettier: nothing needed.
+
+With the tools at the project root, eslint needs only
+`--resolve-plugins-relative-to` and stylelint needs nothing.
+
+**SCSS support** needs the SCSS rules package installed in the same place as
+stylelint. The container image includes it, so a site with SCSS files needs
+no project-level install for it.
+
 **Host-side shims** are unaffected. They already check for a binary and fall
 back. Today the fallback is a dead end because nothing exists in the container
 beyond what the project installs. With a Dockerfile floor, the fallback always
@@ -76,6 +114,14 @@ those prompts is a large share of the installer's complexity.
 - The installer's dependency prompts go from required to optional, defaulting
   to skip. Users who need project-level installs opt in explicitly.
 - Image size increases by the footprint of the globally installed tools.
+- The container's Node tools follow the version ranges in core's
+  `package.json`, not the exact versions in core's lockfile that CI installs.
+  Lint results can differ slightly from CI. A maintainer who needs exact
+  versions pins them with a project-level install. Whether the CI-style
+  builds give exact versions is for the variants ADR.
+- Existing ddev-module-developer users who ran `core-js-install` have a
+  `web/core/node_modules` the merged add-on ignores. The migration notes
+  should say it can be deleted.
 - Dockerfile composition across add-ons is a known limitation. Code quality
   tools rarely conflict with what other add-ons install (database drivers,
   system libraries), but two add-ons installing the same binary at the same

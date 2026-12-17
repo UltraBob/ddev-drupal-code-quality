@@ -1,121 +1,140 @@
 # ADR-004: Working directory and default scope
 
-**Date:** 2026-08-18 (revised 2026-09-03)
-**Status:** Accepted
+**Date:** 2026-08-18
+**Revised:** 2026-12-16
+**Status:** Proposed (revised after review on PR #73 and ddev-module-developer 0.3.x)
 **Review-order:** 4 of 10 (references ADR-001)
 
-**Context:** ddev-module-developer uses `HostWorkingDir: true` on all 14
+**Context:** ddev-module-developer uses `HostWorkingDir: true` on all of its
 commands; ddev-drupal-code-quality uses it on none. The merged add-on needs
-consistent cwd behavior and a rule for what to scan when no paths are passed.
-ADR-001 establishes position-aware behavior; this decision defines the
-mechanics.
+consistent behavior for the current directory and a rule for what to check
+when no paths are passed.
 
-PR #21 (`feature/host-path-alias-parity`) prototyped a related approach: a
-startup symlink that makes the host project path resolve inside the container,
-so host-absolute paths work without translation. That PR bundles several
-unrelated changes and has not been tested on Linux or Windows, but its core
-idea (host-path alias via symlink) and several of its wrapper simplifications
-are worth absorbing into the 2.x work.
+ADR-001 defines contrib mode and custom mode and says which one a run is in.
+This ADR defines the mechanics: what a run covers by default, where the list
+of a site's custom code comes from, how the wrappers behave in each mode, and
+how paths from the host are understood inside the container.
+
+The previous version of this ADR also adopted a host-path alias from PR #21.
+That is dropped; see below.
 
 ## Decision
 
-`HostWorkingDir: true` on every command. Config discovery follows each tool's
-stock behavior: walk up from the current directory looking for config files. The
-wrapper's job is DDEV plumbing, not different semantics.
+### Every command runs from the user's directory
 
-Default scope when no positional paths are passed:
+`HostWorkingDir: true` on every command. A command run from a module
+directory starts in that directory inside the container.
 
-- **At the project root:** scan custom directories (the site developer's trained
-  expectation from 1.x).
-- **Anywhere else:** scan the current directory.
+### What a run covers when no path is given
 
-Default path injection is gated on **no positional paths AND not stdin mode**.
-`--stdin-path` is how IDEs lint an unsaved buffer; it carries no positional
-path. Without the stdin gate, a "no arguments" rule would inject the default
-scope and scan the entire project on every keystroke.
+The mode rules are in ADR-001. The scope rules are:
 
-### Host-path alias
+- **At the project root:** the custom part covers the site's custom code
+  directories (next section). Each contrib module found gets its own pass.
+- **Anywhere else:** the run covers the current directory. Inside a contrib
+  module that is the module, in contrib mode. Outside one it is a custom-mode
+  pass over the current directory, plus a pass for each contrib module found
+  beneath it.
 
-Adopt the startup symlink from PR #21: a `web-entrypoint.d/` hook creates a
-symlink from the host project path to `/var/www/html` inside the container. On
-macOS it also creates a `/private/`-stripped companion. This makes host-absolute
-paths resolve inside the container without per-wrapper translation.
+Default paths are added only when no path argument is given and the tool is
+not reading from standard input. Editors lint an unsaved buffer by piping it
+in with `--stdin-path`, which carries no path argument. Without that
+exception, every keystroke would trigger a scan of the whole project.
 
-The existing `path-map.sh` translation layer stays in place as a fallback until
-the alias is proven on all three platforms (macOS, Linux, Windows/WSL2). Once
-verified, the translation logic can be simplified or removed in a follow-up.
+### The custom code directories are one project-level setting
 
-Users can opt out via `DCQ_HOST_PATH_ALIAS=0` in `web_environment`.
+Which directories hold a site's custom code is a fact about the project, not
+a rule for any one tool. It is stored once:
 
-### What to absorb from PR #21
+- The default is the standard custom code directories under the docroot,
+  computed from DDEV's docroot when a tool runs. A standard site stores
+  nothing.
+- A project that differs sets the list in the add-on's settings file,
+  `.ddev/.env.web.<add-on name>`, which is DDEV's convention for add-on
+  settings. The installer detects likely directories, shows them, and writes
+  the setting only when the list differs from the default.
+- In a custom-mode run at the project root, the wrapper passes these
+  directories to the tool as path arguments. Every tool gets the same list.
+- One exception: the seeded `phpstan.neon` also gets the list written into
+  its `paths` at install, so editors that run PHPStan on the whole project
+  work without the add-on. A project that changes the list later updates
+  `phpstan.neon` too if it wants its editor to follow.
 
-- **The entrypoint hook** (`90-dcq-host-path-alias.sh`): land as its own change
-  after cross-platform testing.
-- **The `checks`/`checks-full` simplification** (removing `CUSTOM_PATHS` and
-  the phpcs special-case): absorb into the `HostWorkingDir` enablement work,
-  since both changes serve position-aware scope.
-- **Missing-config error messages** (phpstan, stylelint, prettier): land as
-  independent improvements, not gated on the alias.
-- **The `path-map.sh` rewrite** (returning host paths as-is instead of
-  translating): defer until the alias is verified cross-platform.
+This replaces per-tool path lists baked into the seeded configs.
 
-### Risks of the alias approach
+### What the wrappers do in each mode
 
-- **Platform coverage.** PR #21 was stalled because Linux and Windows/WSL2
-  behavior was never tested. The symlink uses `sudo` inside the container; that
-  works in DDEV's default image, but non-standard container configs or
-  hardened images may not grant it.
-- **One-way door on path-map.sh.** If the alias fails to create (conflict,
-  permissions, non-standard container), wrappers that stopped translating paths
-  would get host paths that do not resolve. Keeping path-map.sh as a fallback
-  until the alias is proven avoids this.
-- **Startup conflicts.** If something already exists at the host path inside the
-  container (a bind mount, a stale directory), the symlink cannot be created.
-  PR #21 handles this (logs an error, does not overwrite directories), but it
-  means the alias is best-effort, not guaranteed.
-- **Container restart required.** The symlink is created at startup, so a
-  `ddev restart` is needed after install. This is the same requirement as
-  ADR-002's Dockerfile changes, so the 2.0 release notes already cover it.
+- **Custom mode: thin.** The tool finds its config the way it normally does,
+  by walking up from the current directory, which reaches the site configs at
+  the project root. The wrapper adds the default paths and nothing else. If
+  the project has no config for a tool, the wrapper names the default
+  explicitly and warns (ADR-001, ADR-003).
+- **Contrib mode: CI parity.** The wrapper names the config explicitly: the
+  module's own if it has one, otherwise the default CI would use (ADR-003).
+  It does this so the site's root configs are not picked up by the tool's
+  upward search. It also applies the module's CI variables (ADR-005).
+
+The first version of this ADR said the wrapper's job is plumbing, not
+different semantics. That still holds for custom mode. Contrib mode
+deliberately carries more, because reproducing the pipeline is its purpose.
+
+### One path translation mechanism, no host-path alias
+
+Editors and scripts pass file paths as they appear on the host. Inside the
+container the same files are under `/var/www/html`. The merged add-on has one
+shared translation step, used by every command, that combines both add-ons'
+methods: an exact match on the host project path first, and
+ddev-module-developer's suffix matching as the fallback.
+
+The host-path alias from PR #21 is not adopted. It would have created a link
+inside the container so host paths resolve without translation. Its only
+benefit was simpler wrapper code. It was never tested on Linux or Windows, it
+needs elevated permissions in the container, and the translation step had to
+stay as a fallback regardless. PR #21 is closed. Two of its independent
+pieces are still wanted and are absorbed into the 2.x work: the simpler
+`checks` and `checks-full` scope handling, and the clearer error messages
+when a config is missing.
 
 ## Prerequisites
 
 These must land before or alongside `HostWorkingDir` enablement:
 
-1. **Fix `COMMANDS_DIR`** in `checks` and `checks-full`. They resolve tools as
-   `./.ddev/commands/web/<tool>`, which works only at the project root. With
-   `HostWorkingDir` live, running from any other directory makes every check
-   report SKIP and pass silently. ddev-module-developer's `COMMANDS_DIR` pattern
-   is the fix.
-2. **Re-anchor all default scopes** to `$DDEV_APPROOT`. Relative defaults would
-   resolve against the mapped cwd, not the project root.
-3. **Anchor `dcq-reports/`** to the project root so reports land in a
-   predictable location regardless of cwd.
-4. **Cross-platform alias testing.** Verify the startup symlink on macOS, Linux,
-   and Windows/WSL2 before removing the path-map.sh translation fallback.
+1. **Fix how `checks` and `checks-full` find the tool commands.** They
+   resolve them relative to the project root. Run from any other directory,
+   every check would report as skipped and the run would pass.
+   ddev-module-developer's approach is the fix.
+2. **Anchor default scopes to the project root.** Relative defaults would
+   otherwise resolve against the current directory.
+3. **Anchor `dcq-reports/` to the project root** so reports land in one place
+   wherever the command is run.
 
 ## Rationale
 
-Every tool this add-on wraps is cwd-centric: phpcs walks up looking for
-`{.,}phpcs.xml{.dist,}`, eslint for `.eslintrc*`, stylelint and prettier for
-their own dotfiles, phpstan for `phpstan.neon`. `HostWorkingDir` gives native
-behavior for free. Upward config discovery IS the cascade.
+Every tool the add-on wraps works from the current directory and searches
+upward for its config. Starting in the user's directory gives that behavior
+with no extra code, and for a site it is all that is needed.
 
-The project-root carve-out preserves the trained `ddev phpcs` meaning for site
-developers. In a contrib workflow the project root is the site, not the module,
-so the position-aware rule handles both cases without branching.
+The project-root default keeps what `ddev phpcs` has always meant for site
+developers. Storing the custom code directories once means adding a directory
+is one edit that every tool follows, and the seeded configs no longer need
+their paths rewritten at install to match the docroot.
 
-The host-path alias simplifies wrappers further by eliminating the need to
-translate every path argument. IDEs pass host-absolute paths; if those paths
-resolve inside the container, the wrappers do not need to rewrite them.
+One translation mechanism is less to build, test, and maintain than a
+translation mechanism plus an alias.
 
 ## Consequences
 
-- All 15+ commands gain `HostWorkingDir: true`.
-- `checks` and `checks-full` must be fixed before enablement, or they silently
-  pass from non-root directories.
-- IDE integrations (shims, editor configs) must make sure `--stdin-path` does
-  not accidentally trigger default scope injection.
-- The host-path alias adds a startup hook and a `ddev restart` requirement.
-- PR #21 should not merge as-is. Its ideas are absorbed into the 2.x work as
-  separate changes. The PR can be closed with a reference to this ADR, or left
-  open as a reference until the pieces land.
+- All commands gain `HostWorkingDir: true`.
+- The add-on requires DDEV v1.25.4 or later, the first version that reads
+  add-on settings files of this form. Older versions ignore them silently.
+- A change to the custom code directories takes effect after `ddev restart`.
+- Site configs seeded by 2.0 no longer contain path lists for phpcs. Sites
+  upgrading from 1.x keep their existing configs, paths included; a path
+  argument from the wrapper takes precedence over them.
+- `--custom` and `--contrib` (ADR-001) and any other add-on flags must be
+  removed from the arguments before the tool is called.
+- The `--stdin-path` exception must be covered by tests, since getting it
+  wrong makes editors scan the whole project.
+- Open: in a project whose `composer_root` is not the project root, the
+  configs and `vendor/` live at the composer root. How default scope and
+  config lookup work in that layout is not yet decided.

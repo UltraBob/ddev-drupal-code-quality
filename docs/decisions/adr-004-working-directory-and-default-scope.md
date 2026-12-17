@@ -50,9 +50,15 @@ a rule for any one tool. It is stored once:
   computed from DDEV's docroot when a tool runs. A standard site stores
   nothing.
 - A project that differs sets the list in the add-on's settings file,
-  `.ddev/.env.web.<add-on name>`, which is DDEV's convention for add-on
-  settings. The installer detects likely directories, shows them, and writes
-  the setting only when the list differs from the default.
+  `.ddev/drupal-code-quality.settings.yaml`:
+
+      custom_code_directories:
+        - web/modules/custom
+        - web/themes/custom
+        - web/libraries/ourlib
+
+  The installer detects likely directories, shows them, and writes the
+  setting only when the list differs from the default.
 - In a custom-mode run at the project root, the wrapper passes these
   directories to the tool as path arguments. Every tool gets the same list.
 - One exception: the seeded `phpstan.neon` also gets the list written into
@@ -61,6 +67,21 @@ a rule for any one tool. It is stored once:
   `phpstan.neon` too if it wants its editor to follow.
 
 This replaces per-tool path lists baked into the seeded configs.
+
+### The settings file
+
+`.ddev/drupal-code-quality.settings.yaml` holds the add-on's project
+settings: this list, and the `checks` default options (ADR-007). It is a
+plain YAML file that belongs to the project and is committed with it. The
+add-on reads it with `yq` each time a command runs. It does not exist until
+a project has a setting that differs from the defaults, and the add-on never
+overwrites it on update or deletes it on removal. That is why it sits beside
+the add-on's own directory and not inside it.
+
+An environment file (`.ddev/.env.web.drupal-code-quality`) was the first
+choice and was dropped. It cannot hold a list except as a comma-separated
+string, a change to it needs `ddev restart`, and DDEV only reads such files
+from v1.25.4.
 
 ### What the wrappers do in each mode
 
@@ -125,9 +146,11 @@ translation mechanism plus an alias.
 ## Consequences
 
 - All commands gain `HostWorkingDir: true`.
-- The add-on requires DDEV v1.25.4 or later, the first version that reads
-  add-on settings files of this form. Older versions ignore them silently.
-- A change to the custom code directories takes effect after `ddev restart`.
+- The add-on has a settings file of its own to document and to parse. A
+  file `yq` cannot read stops the run with a message naming the file; it is
+  never treated as empty.
+- A change to the settings takes effect on the next run, with no restart.
+- The settings file adds no DDEV version requirement.
 - Site configs seeded by 2.0 no longer contain path lists for phpcs. Sites
   upgrading from 1.x keep their existing configs, paths included; a path
   argument from the wrapper takes precedence over them.

@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-18
 **Revised:** 2026-12-16
-**Status:** Proposed (revised after review on PR #72 and ddev-module-developer 0.3.x)
+**Status:** Accepted (revised after review on PR #72 and ddev-module-developer 0.3.x)
 **Review-order:** 3 of 10 (no dependencies)
 
 **Context:** Every tool needs a default config for when the project has not

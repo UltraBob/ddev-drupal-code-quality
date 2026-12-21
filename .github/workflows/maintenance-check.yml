@@ -1,17 +1,19 @@
 name: maintenance-check
 
 # Runs the DDEV add-on update checker (repo hygiene: #ddev-generated markers,
-# README sections, install.yaml structure, ...). On PRs and pushes a failure
-# blocks normally, since it is caused by the change under review. On scheduled
-# runs a failure is reported by filing/updating a labeled issue instead of
-# reddening the tests badge - the checker script is hosted by DDEV and its
-# rules can change without any change in this repo.
+# README sections, install.yaml structure, ...). On scheduled runs a failure
+# is reported by filing/updating a labeled issue instead of reddening the
+# tests badge - the checker script is hosted by DDEV and its rules can change
+# without any change in this repo.
+#
+# Not run on pull requests: when the checker's rules change, every push to
+# every open PR would fail for a reason the PR did not cause. The daily run
+# and the run on pushes to main report it once instead.
 #
 # No paths-ignore here: the checker validates README.md and other docs, so
 # markdown-only changes must still run it.
 
 on:
-  pull_request:
   push:
     branches: [ main ]
 

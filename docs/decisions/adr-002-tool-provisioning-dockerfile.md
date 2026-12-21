@@ -32,8 +32,8 @@ Drupal.org CI does. Tools are available at container build time, independent of
 project vendor state.
 
 **Optional project-level install:** The installer offers to add tools to the
-project's `composer.json` and `package.json`. This is opt-in, not default. Two
-cases make it worth doing:
+project's `composer.json` and `package.json`. This is opt-in, not default.
+Three cases make it worth doing:
 
 1. **Mixed-tooling teams.** If some developers use DDEV and others run tools
    natively (Lando, bare metal, another container setup), the container versions
@@ -42,9 +42,21 @@ cases make it worth doing:
 2. **Version pinning.** If an upstream tool release flags new issues and the team
    is not ready to fix them, pinning an older version in `composer.json` holds
    it steady while the container keeps updating.
+3. **JavaScript and CSS checking in an IDE.** IDE extensions for
+   ESLint, Stylelint and Prettier load those packages from the project on
+   the host. They cannot use the tools in the container (ADR-008). Without a
+   project-level Node install, those extensions have nothing to run.
 
-For a team that is all-DDEV and happy with upstream's version ranges, there is
-no reason to install tools into the project.
+For a team that is all-DDEV, happy with upstream's version ranges, and not
+using those IDE extensions, there is no reason to install tools into the
+project.
+
+Because skipping is the default, the installer's question has to say what
+skipping costs. It names all three: versions follow the container and can
+differ from a colleague's native tools, a tool cannot be held at an older
+version, and ESLint, Stylelint and Prettier will not work inside an IDE.
+The same text appears in a non-interactive install's output when the
+install is skipped.
 
 **Vendor-wins precedence** is unchanged. When project vendor binaries exist,
 they take priority over the container-global install:
@@ -113,6 +125,9 @@ those prompts is a large share of the installer's complexity.
   release notes must say so prominently.
 - The installer's dependency prompts go from required to optional, defaulting
   to skip. Users who need project-level installs opt in explicitly.
+- A default install has no JavaScript or CSS checking in an IDE. The
+  installer says so when it asks, and ADR-008 covers what the IDE settings
+  step does in that case.
 - Image size increases by the footprint of the globally installed tools.
 - The container's Node tools follow the version ranges in core's
   `package.json`, not the exact versions in core's lockfile that CI installs.

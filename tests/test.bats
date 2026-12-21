@@ -192,6 +192,7 @@ setup() {
   export PROJNAME="dcq-${test_num}-${test_slug}-${unique_suffix}"
   export DDEV_NONINTERACTIVE=true
   export DDEV_NO_INSTRUMENTATION=true
+  export CI=true
   export DCQ_NONINTERACTIVE=true
   ddev delete -Oy "${PROJNAME}" >/dev/null 2>&1 || true
   cd "${TESTDIR}"

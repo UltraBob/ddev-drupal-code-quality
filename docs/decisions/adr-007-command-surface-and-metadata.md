@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-18
 **Revised:** 2026-12-16
-**Status:** Proposed
+**Status:** Accepted
 **Review-order:** 7 of 10 (references ADR-001, ADR-002, ADR-003, ADR-005)
 
 **Context:** The two add-ons overlap on eight commands with different names

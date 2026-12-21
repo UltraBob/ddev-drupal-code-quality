@@ -1,7 +1,7 @@
 # ADR-011: CI variants
 
 **Date:** 2026-12-21
-**Status:** Proposed
+**Status:** Accepted
 **Review-order:** 11 of 11 (references ADR-001, ADR-002, ADR-003, ADR-004, ADR-005, ADR-007)
 
 **Context:** Drupal.org GitLab CI can test a contrib module against other

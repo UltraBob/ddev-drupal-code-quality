@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-18
 **Revised:** 2026-12-21
-**Status:** Proposed
+**Status:** Accepted
 **Review-order:** 9 of 11 (references ADR-001, ADR-007)
 
 **Context:** `ddev/ddev-drupal-contrib` is the DDEV project's add-on for

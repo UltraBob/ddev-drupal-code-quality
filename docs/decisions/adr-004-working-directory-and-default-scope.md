@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-18
 **Revised:** 2026-12-16
-**Status:** Proposed (revised after review on PR #73 and ddev-module-developer 0.3.x)
+**Status:** Accepted (revised after review on PR #73 and ddev-module-developer 0.3.x)
 **Review-order:** 4 of 10 (references ADR-001)
 
 **Context:** ddev-module-developer uses `HostWorkingDir: true` on all of its

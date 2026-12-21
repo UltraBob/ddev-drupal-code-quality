@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-18
 **Revised:** 2026-12-21
-**Status:** Proposed
+**Status:** Accepted
 **Review-order:** 6 of 11 (referenced by ADR-007)
 
 **Context:** `eslint-fix` and `prettier-fix` in ddev-drupal-code-quality take

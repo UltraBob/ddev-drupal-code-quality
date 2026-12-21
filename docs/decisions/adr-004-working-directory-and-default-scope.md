@@ -73,7 +73,9 @@ This replaces per-tool path lists baked into the seeded configs.
 `.ddev/drupal-code-quality.settings.yaml` holds the add-on's project
 settings: this list, and the `checks` default options (ADR-007). It is a
 plain YAML file that belongs to the project and is committed with it. The
-add-on reads it with `yq` each time a command runs. It does not exist until
+add-on reads it with `yq` each time a command runs. `yq` version 4 is in
+DDEV's web image at the add-on's minimum DDEV version, v1.24.10, and at
+v1.25.6 (checked by running it in both images). It does not exist until
 a project has a setting that differs from the defaults, and the add-on never
 overwrites it on update or deletes it on removal. That is why it sits beside
 the add-on's own directory and not inside it.

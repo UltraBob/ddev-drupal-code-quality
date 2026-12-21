@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-18
 **Revised:** 2026-12-16
-**Status:** Proposed (approach approved on PR #71; revised to add where Node tools come from)
+**Status:** Accepted (approach approved on PR #71; revised to add where Node tools come from)
 **Review-order:** 2 of 10 (no dependencies)
 
 **Context:** ddev-module-developer provisions tools via `web-build/Dockerfile`

@@ -96,8 +96,8 @@ option names without the dashes:
       - tests
       - bonus
 
-The names are those of the options above: `tests`, `variants`, `ci`, `bonus`
-and `strict`. Plain `checks` then behaves as if those options had been typed.
+The names are those of the options above: `tests`, `variants`,
+`fresh-current`, `ci`, `bonus` and `strict`. Plain `checks` then behaves as if those options had been typed.
 Options typed on the command line are added to the list. `--fast` ignores the
 setting for one run. A name the add-on does not know stops the run with a
 message naming it, because a misspelled `tests` that was silently ignored

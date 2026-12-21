@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-18
 **Revised:** 2026-12-16
-**Status:** Proposed (revised after review on PR #70 and ddev-module-developer 0.3.x)
+**Status:** Accepted (revised after review on PR #70 and ddev-module-developer 0.3.x)
 **Review-order:** 1 of 10 (no dependencies)
 **Supersedes:** The merge proposal's "project-type mode" and "config ownership
 and seeding" concepts. No `DCQ_PROJECT_TYPE` variable.

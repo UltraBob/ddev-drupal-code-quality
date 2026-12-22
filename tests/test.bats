@@ -2278,15 +2278,19 @@ JSON
   export DCQ_INSTALL_NODE_DEPS=root
   mkdir -p web/core
 
-  # Core pins eslint to a version that cannot resolve; the root package.json
-  # has everything else, so the versioned dep add installs only eslint and
+  # Core pins cspell to a version that cannot resolve; the root package.json
+  # has everything else, so the versioned dep add installs only cspell and
   # fails. The installer must finish but report the failure prominently
   # instead of falling back to a bare `npm install` and claiming success.
+  #
+  # The package is cspell because nothing else here peer-depends on it. With
+  # an unresolvable eslint, npm 11.21.3 and later never return: they keep
+  # working on the plugins' eslint peer dependencies instead of failing.
   cat > web/core/package.json <<'JSON'
 {
   "name": "drupal/core",
   "devDependencies": {
-    "eslint": "99999.0.0"
+    "cspell": "99999.0.0"
   }
 }
 JSON
@@ -2298,7 +2302,7 @@ JSON
     "node": ">= 20.0"
   },
   "devDependencies": {
-    "cspell": "^9.2.2",
+    "eslint": "^8.57.1",
     "eslint-config-airbnb-base": "^15.0.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-import": "^2.32.0",

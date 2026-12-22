@@ -40,6 +40,9 @@ jobs:
       fail-fast: false
 
     runs-on: ${{ matrix.os }}
+    # A normal run takes 20-25 minutes. Without a limit a hung test holds the
+    # runner until GitHub's six-hour cap.
+    timeout-minutes: 60
 
     steps:
       - uses: ddev/github-action-add-on-test@v2
@@ -51,3 +54,7 @@ jobs:
           addon_ref: ${{ env.GITHUB_REF }}
         env:
           DCQ_FULL_TESTS: ${{ github.event.inputs.full_tests }}
+          # Seconds allowed per test, so a hang fails fast and names the test.
+          # The slowest test takes under a minute; the full install test is
+          # the reason for the headroom.
+          BATS_TEST_TIMEOUT: 900
